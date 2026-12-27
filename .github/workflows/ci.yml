@@ -95,7 +95,8 @@ jobs:
           for d in redis user-service product-service order-service notification-service gateway; do
             kubectl -n microshop rollout status deployment/$d --timeout=180s
           done
-          kubectl -n microshop get pods      - name: Debug on failure
+          kubectl -n microshop get pods
+      - name: Debug on failure
         if: failure()
         run: |
           kubectl -n microshop get pods -o wide
