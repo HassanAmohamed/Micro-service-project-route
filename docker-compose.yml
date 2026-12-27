@@ -15,6 +15,7 @@ services:
   postgres:
     image: postgres:17-alpine
     restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
     environment:
       POSTGRES_USER: app
       POSTGRES_PASSWORD_FILE: /run/secrets/db_password
@@ -31,6 +32,10 @@ services:
     image: redis:8-alpine
     restart: unless-stopped
     user: redis
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     secrets: [redis_password]
     command: ["sh", "-c", "exec redis-server --requirepass \"$$(cat /run/secrets/redis_password)\""]
     healthcheck:
@@ -90,7 +95,6 @@ secrets:
   jwt_secret: { file: ./secrets/jwt_secret }
   internal_token: { file: ./secrets/internal_token }
   admin_password: { file: ./secrets/admin_password }
-
 
 volumes:
   pgdata:
