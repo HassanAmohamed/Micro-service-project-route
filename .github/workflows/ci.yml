@@ -55,7 +55,7 @@ jobs:
           for s in user-service product-service order-service notification-service gateway; do
             trivy image $opts "$REGISTRY/$s:$TAG" | tee -a trivy-report.txt
           done
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always()
         with: { name: trivy-report, path: trivy-report.txt }
       - name: Push images
