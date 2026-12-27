@@ -40,7 +40,7 @@ services:
 
   user-service:
     <<: *app
-    image: microshop/user-service:dev
+    image: ${REGISTRY:-microshop}/user-service:${TAG:-dev}
     build: ./services/user-service
     environment: { PORT: 3001, DB_NAME: users_db, ADMIN_EMAIL: admin@shop.local }
     secrets: [db_password, redis_password, jwt_secret, internal_token, admin_password]
@@ -48,7 +48,7 @@ services:
 
   product-service:
     <<: *app
-    image: microshop/product-service:dev
+    image: ${REGISTRY:-microshop}/product-service:${TAG:-dev}
     build: ./services/product-service
     environment: { PORT: 3002, DB_NAME: products_db }
     secrets: [db_password, redis_password, internal_token]
@@ -56,7 +56,7 @@ services:
 
   order-service:
     <<: *app
-    image: microshop/order-service:dev
+    image: ${REGISTRY:-microshop}/order-service:${TAG:-dev}
     build: ./services/order-service
     environment: { PORT: 3003, DB_NAME: orders_db, PRODUCT_SERVICE_URL: "http://product-service:3002" }
     secrets: [db_password, redis_password, internal_token]
@@ -64,7 +64,7 @@ services:
 
   notification-service:
     <<: *app
-    image: microshop/notification-service:dev
+    image: ${REGISTRY:-microshop}/notification-service:${TAG:-dev}
     build: ./services/notification-service
     environment: { PORT: 3004, DB_NAME: notifications_db }
     secrets: [db_password, redis_password, internal_token]
@@ -72,7 +72,7 @@ services:
 
   gateway:
     <<: *app
-    image: microshop/gateway:dev
+    image: ${REGISTRY:-microshop}/gateway:${TAG:-dev}
     build: { context: ., dockerfile: services/gateway/Dockerfile }
     ports: ["8080:8080"]
     environment:
