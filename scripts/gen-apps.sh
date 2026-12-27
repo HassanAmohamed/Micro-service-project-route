@@ -40,8 +40,21 @@ spec:
 $(val PORT $2; cat)
           securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
           resources: { requests: { cpu: 50m, memory: 64Mi }, limits: { cpu: 300m, memory: 256Mi } }
-          readinessProbe: { httpGet: { path: /health, port: $2 } }
-          livenessProbe: { tcpSocket: { port: $2 }, initialDelaySeconds: 20 }
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: $2
+            initialDelaySeconds: 10
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 5
+          livenessProbe:
+            tcpSocket:
+              port: $2
+            initialDelaySeconds: 30
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 5
           volumeMounts: [{ name: tmp, mountPath: /tmp }]
       volumes: [{ name: tmp, emptyDir: {} }]
 EOF
