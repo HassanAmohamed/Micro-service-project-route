@@ -1,4 +1,4 @@
-resources: [namespace.yaml, data.yaml, apps.yaml]
+resources: [namespace.yaml, data.yaml, apps.yaml, networkpolicy.yaml]
 images:
   - { name: user-service, newName: ghcr.io/hassanamohamed/user-service, newTag: "436402f" }
   - { name: product-service, newName: ghcr.io/hassanamohamed/product-service, newTag: "436402f" }

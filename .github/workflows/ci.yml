@@ -1,0 +1,98 @@
+name: ci
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 0 }
+      - name: Secret scan
+        run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.24.3 git /repo --redact
+      - name: Dockerfile lint
+        run: |
+          for f in services/*/Dockerfile; do
+            docker run --rm -i hadolint/hadolint:v2.12.0 hadolint --failure-threshold error - < "$f"
+          done
+      - name: Validate manifests
+        run: kubectl kustomize k8s | docker run --rm -i ghcr.io/yannh/kubeconform:v0.6.7 -strict -summary
+
+  codeql:
+    runs-on: ubuntu-latest
+    permissions: { contents: read, security-events: write }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: github/codeql-action/init@v4
+        with: { languages: javascript-typescript }
+      - uses: github/codeql-action/analyze@v4
+
+  build:
+    needs: [lint, codeql]
+    runs-on: ubuntu-latest
+    permissions: { contents: read, packages: write }
+    steps:
+      - uses: actions/checkout@v5
+      - name: Set image names
+        run: |
+          echo "REGISTRY=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_ENV"
+          echo "TAG=${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+      - run: sh scripts/gen-secrets.sh
+      - run: docker compose build
+      - run: docker compose up -d --wait
+      - run: docker compose -f docker-compose.yml -f docker-compose.test.yml run --rm tests
+      - name: Scan images and dependencies
+        shell: bash
+        run: |
+          trivy() { docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD:/src" aquasec/trivy:0.77.0 "$@"; }
+          opts="--severity HIGH,CRITICAL --ignore-unfixed --exit-code 1"
+          trivy fs $opts --scanners vuln /src | tee trivy-report.txt
+          for s in user-service product-service order-service notification-service gateway; do
+            trivy image $opts "$REGISTRY/$s:$TAG" | tee -a trivy-report.txt
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: trivy-report, path: trivy-report.txt }
+      - name: Push images
+        if: github.event_name != 'pull_request'
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker compose push user-service product-service order-service notification-service gateway
+
+  deploy:
+    if: github.event_name == 'workflow_dispatch'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions: { contents: read, packages: read }
+    steps:
+      - uses: actions/checkout@v5
+      - run: kind create cluster --wait 120s
+      - name: Deploy
+        env:
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+          REDIS_PASSWORD: ${{ secrets.REDIS_PASSWORD }}
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
+          INTERNAL_TOKEN: ${{ secrets.INTERNAL_TOKEN }}
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          REGISTRY=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}; TAG=${GITHUB_SHA::7}
+          mkdir -p secrets
+          for n in DB_PASSWORD REDIS_PASSWORD JWT_SECRET INTERNAL_TOKEN ADMIN_PASSWORD; do
+            test -n "${!n}"
+            printf '%s' "${!n}" > "secrets/${n,,}"
+          done
+          sh scripts/k8s-secrets.sh
+          kubectl -n microshop create secret docker-registry ghcr-pull --docker-server=ghcr.io --docker-username="$GITHUB_ACTOR" --docker-password="$TOKEN"
+          sed -i "s|newName: .*/\(.*\), newTag: .*}|newName: $REGISTRY/\1, newTag: \"$TAG\" }|" k8s/kustomization.yaml
+          kubectl apply -k k8s
+          for d in postgres; do kubectl -n microshop rollout status statefulset/$d --timeout=180s; done
+          for d in redis user-service product-service order-service notification-service gateway; do
+            kubectl -n microshop rollout status deployment/$d --timeout=180s
+          done
+          kubectl -n microshop get pods
