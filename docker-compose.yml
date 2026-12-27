@@ -37,7 +37,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     volumes:
-      - redisdata:/dat
+      - redisdata:/data
     secrets: [redis_password]
     command: ["sh", "-c", "exec redis-server --requirepass \"$$(cat /run/secrets/redis_password)\""]
     healthcheck:
