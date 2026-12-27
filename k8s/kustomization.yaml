@@ -1,0 +1,7 @@
+resources: [namespace.yaml, data.yaml, apps.yaml]
+images:
+  - { name: user-service, newName: ghcr.io/hassanamohamed/user-service, newTag: "436402f" }
+  - { name: product-service, newName: ghcr.io/hassanamohamed/product-service, newTag: "436402f" }
+  - { name: order-service, newName: ghcr.io/hassanamohamed/order-service, newTag: "436402f" }
+  - { name: notification-service, newName: ghcr.io/hassanamohamed/notification-service, newTag: "436402f" }
+  - { name: gateway, newName: ghcr.io/hassanamohamed/gateway, newTag: "436402f" }
