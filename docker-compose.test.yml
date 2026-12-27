@@ -1,0 +1,17 @@
+services:
+  tests:
+    image: node:24
+    working_dir: /repo
+    volumes: ["./:/repo"]
+    secrets: [db_password, redis_password, admin_password]
+    environment:
+      GATEWAY_URL: http://gateway:8080
+      PRODUCT_DIRECT_URL: http://product-service:3002
+    command:
+      - bash
+      - -c
+      - |
+        export ADMIN_PASSWORD="$$(cat /run/secrets/admin_password)"
+        export REDIS_URL="redis://:$$(cat /run/secrets/redis_password)@redis:6379"
+        export DATABASE_BASE_URL="postgres://app:$$(cat /run/secrets/db_password)@postgres:5432"
+        bash scripts/test.sh
