@@ -65,7 +65,7 @@ jobs:
           docker compose push user-service product-service order-service notification-service gateway
 
   deploy:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
     permissions: { contents: read, packages: read }
@@ -91,9 +91,9 @@ jobs:
           kubectl -n microshop create secret docker-registry ghcr-pull --docker-server=ghcr.io --docker-username="$GITHUB_ACTOR" --docker-password="$TOKEN"
           sed -i "s|newName: .*/\(.*\), newTag: .*}|newName: $REGISTRY/\1, newTag: \"$TAG\" }|" k8s/kustomization.yaml
           kubectl apply -k k8s
-          for d in postgres; do kubectl -n microshop rollout status statefulset/$d --timeout=180s; done
+          for d in postgres; do kubectl -n microshop rollout status statefulset/$d --timeout=300s; done
           for d in redis user-service product-service order-service notification-service gateway; do
-            kubectl -n microshop rollout status deployment/$d --timeout=180s
+            kubectl -n microshop rollout status deployment/$d --timeout=300s
           done
           kubectl -n microshop get pods
       - name: Debug on failure
