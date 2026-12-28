@@ -69,7 +69,7 @@ Kubernetes Secrets are only base64-encoded by default. In production I would use
 1. `lint`: gitleaks, hadolint, kubeconform.
 2. `codeql`: static analysis.
 3. `build`: build, start the stack, run integration tests, scan with Trivy (fails on fixable HIGH/CRITICAL), then push. Pull requests do not push.
-4. `deploy`: manual trigger; deploys to a temporary kind cluster on the runner.
+4. `deploy`: runs automatically on `main` after `build`; deploys to a temporary kind cluster on the runner.
 
 Dependabot checks npm, Docker and GitHub Actions weekly.
 
