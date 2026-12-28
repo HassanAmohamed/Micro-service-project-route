@@ -3,3 +3,5 @@ secrets/
 node_modules/
 *.bak
 reports/
+trivy-report.txt
+trivy-report.zip
